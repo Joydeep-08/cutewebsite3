@@ -355,12 +355,10 @@ h1,h2,.title{letter-spacing:.01em}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 /* ---------- CONFIG ---------- */
-const RZP_KEY = "rzp_live_SvD983baZpuP2A";
 const SB_URL  = "https://caheredfekvzinpykelv.supabase.co";
 const SB_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhaGVyZWRmZWt2emlucHlrZWx2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA1NjQ1ODMsImV4cCI6MjEwNjE0MDU4M30.pslYFUfZMb-MHKuvmxW7b0DRQeT0YCpJ5_Gjhb3VIzU";
 const PRICE = 99; // INR, default
-const CODES = { ayou:0, ayou1:1, love:59 }; // code -> price in INR
-const BUCKET = "photos", TABLE = "surprises";
+const BUCKET = "photos";
 const G = "https://media.giphy.com/media/v1.";
 const CAT = G+"Y2lkPWVjZjA1ZTQ3ejQ5bmwwb3ZuamNpZXF1NDV6b3YzbHk2YmF3YWh0OG8wcDc4MzlyNCZlcD12MV9zdGlja2Vyc19yZWxhdGVkJmN0PXM/eAot8Ldr85y3peseC3/giphy.gif";
 const DEF = [
@@ -385,6 +383,13 @@ const mode = sid0 ? "view" : "create";
 const first = mode==="view" ? 1 : 0;
 const files = [null,null,null];
 let step = first, D = null, price = PRICE, code = "", pending = null;
+const newId = crypto.randomUUID();
+async function api(body){
+  const r = await fetch(`${SB_URL}/functions/v1/pay`,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error || d.message || `Server error (${r.status})`);
+  return d;
+}
 
 /* ---------- POPPING HEARTS BACKGROUND ---------- */
 const HB = $("hearts"), HC = ["#e0457b","#d4a017","#c77dff","#e0aaff","#ff5fa2","#b57bee","#f78fc3"];
@@ -510,7 +515,7 @@ if(mode==="create"){
   $("pg0").classList.add("hidden");
   (async()=>{
     let d=null;
-    try{ const r=await fetch(`${SB_URL}/rest/v1/${TABLE}?id=eq.${encodeURIComponent(sid0)}&select=*`,{headers:H}); d=(await r.json())[0]; }catch(e){}
+    try{ d=(await api({action:"get",id:sid0})).page; }catch(e){}
     if(!d){ $("pg1").innerHTML='<div class="wrap"><h2>This link doesn\'t look right</h2><p style="margin-top:10px">Ask the sender to share it again.</p></div>'; $("pgC").classList.add("hidden"); $("pg1").classList.remove("hidden"); return; }
     render(d); ready = true; $("castleTap").textContent = "TAP ANYWHERE TO ENTER";
   })();
@@ -529,27 +534,39 @@ $("genBtn").onclick = () => {
   refreshPrice();
 };
 $("mClose").onclick = () => { if(!$("sBusy").classList.contains("hidden")) return; $("modal").classList.add("hidden"); };
-$("applyBtn").onclick = () => {
+const say = (t,ok) => { $("codeMsg").textContent=t; $("codeMsg").style.color = ok ? "var(--teal-d)" : "#b3123f"; };
+$("applyBtn").onclick = async () => {
   const c = $("code").value.trim().toLowerCase();
-  if(c in CODES){ price=CODES[c]; code=c; $("codeMsg").textContent="Code applied ✓"; $("codeMsg").style.color="var(--teal-d)"; }
-  else { price=PRICE; code=""; $("codeMsg").textContent="That code isn't valid."; $("codeMsg").style.color="#b3123f"; }
+  try{
+    const d = await api({action:"price",code:c});
+    price = d.price; code = d.valid ? c : "";
+    say(d.valid ? "Code applied ✓" : "That code isn't valid.", d.valid);
+  }catch(e){ say(e.message); }
   refreshPrice();
 };
-$("payBtn").onclick = () => {
-  if(price===0) return finalize("FREE-"+code);
-  const rz = new Razorpay({
-    key:RZP_KEY, amount:price*100, currency:"INR",
-    name:"New Year 2027", description:"A New Year surprise for "+D.receiver,
-    theme:{color:"#e8789a"},
-    handler: r => finalize(r.razorpay_payment_id)
-  });
-  rz.on("payment.failed",()=>{ $("codeMsg").textContent="Payment failed. Try again."; $("codeMsg").style.color="#b3123f"; });
-  rz.open();
+$("payBtn").onclick = async () => {
+  const b = $("payBtn"); b.disabled = true;
+  try{
+    const o = await api({action:"order",id:newId,code});
+    if(o.price===0) await finalize(null);
+    else{
+      const rz = new Razorpay({
+        key:o.key, order_id:o.order_id, amount:o.amount, currency:"INR",
+        name:"New Year 2027", description:"A New Year surprise for "+D.receiver,
+        theme:{color:"#e8789a"},
+        handler: r => finalize(r)
+      });
+      rz.on("payment.failed",()=>say("Payment failed. Try again."));
+      rz.open();
+    }
+  }catch(e){ say(e.message); }
+  b.disabled = false;
 };
-$("retryBtn").onclick = () => finalize(pending.payId);
+$("retryBtn").onclick = () => finalize(pending.pay);
 
-async function finalize(payId){
-  if(!pending) pending = {sid:crypto.randomUUID(), payId, urls:[], done:false};
+async function finalize(pay){
+  const payId = pay ? pay.razorpay_payment_id : "FREE-"+code;
+  if(!pending) pending = {sid:newId, pay, payId, code, urls:[], done:false};
   try{ localStorage.setItem("bd_last_payment", payId); }catch(e){}
   setState("sBusy");
   try{
@@ -564,9 +581,9 @@ async function finalize(payId){
       }
       pending.urls[i] = `${SB_URL}/storage/v1/object/public/${BUCKET}/${path}`;
     }
-    const r = await fetch(`${SB_URL}/rest/v1/${TABLE}`,{method:"POST",headers:{...H,"Content-Type":"application/json",Prefer:"return=minimal"},
-      body:JSON.stringify({id:pending.sid,sender:D.sender,receiver:D.receiver,message:D.message,photos:pending.urls,payment_id:pending.payId})});
-    if(!r.ok && r.status!==409){ const t = await r.text(); console.error("insert",r.status,t); throw new Error(`Couldn't save page (${r.status}): ${t.slice(0,160)}`); }
+    const p = pending.pay || {};
+    await api({action:"finish",id:pending.sid,code:pending.code,order_id:p.razorpay_order_id,payment_id:p.razorpay_payment_id,signature:p.razorpay_signature,
+      sender:D.sender,receiver:D.receiver,message:D.message});
     pending.done = true;
     const link = `${location.origin}${location.pathname}?id=${pending.sid}`;
     $("shareLink").textContent = link;
