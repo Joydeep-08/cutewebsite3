@@ -135,7 +135,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 
 .cert .k{font-size:12px;letter-spacing:.3em;color:var(--peach);font-weight:600}
 .cert h2{font-size:clamp(26px,6vw,38px);margin:6px 0}
 .cert .who{font-family:Caveat;font-size:clamp(34px,9vw,50px);color:var(--teal-d);border-bottom:2px dashed var(--teal);display:inline-block;padding:0 14px;margin:4px 0;max-width:100%;word-break:break-word}
-.cph{width:130px;height:130px;margin:18px auto 6px;border-radius:50%;border:5px solid #fff;box-shadow:0 8px 20px rgba(200,120,80,.22),0 0 0 3px var(--gold);object-fit:cover;display:block}
+.cph{width:130px;height:130px;margin:18px auto 6px;border-radius:50%;border:5px solid #fff;box-shadow:0 8px 20px rgba(200,120,80,.22),0 0 0 3px var(--gold);background:center/cover no-repeat;display:block}
 .terms{list-style:none;padding:0;text-align:left;max-width:520px;margin:14px auto 0;font-size:16px}
 .terms li{padding:9px 0 9px 32px;position:relative;border-bottom:1px dotted var(--line)}
 .terms li::before{content:"✦";position:absolute;left:6px;color:var(--teal)}
@@ -233,6 +233,7 @@ h1,h2,.title{letter-spacing:.01em}
     <textarea id="message" rows="4" maxlength="400" placeholder="Happy New Year! I just want to say..."></textarea>
     <div class="err" id="err" role="alert"></div>
     <button class="btn" id="previewBtn" style="width:100%;margin-top:10px">Preview</button>
+    <button class="btn ghost hidden" id="lastBtn" style="width:100%;margin-top:10px">Show my last link</button>
   </div>
 </main>
 
@@ -254,7 +255,7 @@ h1,h2,.title{letter-spacing:.01em}
   <h1 class="title" id="vTitle"></h1>
   <span class="ribbon" id="vRibbon"></span>
   <div class="hero">
-    <div class="polaroid"><img src="p1.jpg" alt="Us"></div>
+    <div class="polaroid"><img id="heroPh" alt="Us"></div>
     <div class="msg" id="vMsg"></div>
   </div>
   <div class="minis" id="minis"></div>
@@ -286,7 +287,7 @@ h1,h2,.title{letter-spacing:.01em}
     <h2>Officially My 2027 Person</h2>
     <p>This distinguished title is hereby presented to</p>
     <div class="who" id="cWho"></div>
-    <img class="cph" id="cPh" alt="">
+    <div class="cph" id="cPh" role="img" aria-label="Their photo"></div>
     <p>is entitled to the following honours, forever:</p>
     <ul class="terms">
       <li><b>Be heard.</b> Every wish and resolution counts.</li>
@@ -332,10 +333,10 @@ h1,h2,.title{letter-spacing:.01em}
       <div class="big" id="priceBig"></div>
       <button class="btn" id="payBtn" style="width:100%"></button>
     </div>
-    <div id="sBusy" class="hidden"><h2>Uploading photos…</h2><p>Payment received. Keep this tab open.</p></div>
+    <div id="sBusy" class="hidden"><h2>Uploading photos…</h2><p>Order confirmed. Keep this tab open.</p></div>
     <div id="sFail" class="hidden">
-      <h2>Upload failed</h2>
-      <p>Your payment went through, so you won't be charged again.</p>
+      <h2>Let's finish your page</h2>
+      <p>Your order is saved, so you won't be charged again.</p>
       <p id="failMsg" style="margin:10px 0;color:#b3123f"></p>
       <button class="btn" id="retryBtn">Retry upload</button>
       <p style="margin-top:12px">Payment ID: <b id="failPay"></b><br>Keep this tab open until it works.</p>
@@ -361,19 +362,13 @@ const PRICE = 99; // INR, default
 const BUCKET = "photos";
 const G = "https://media.giphy.com/media/v1.";
 const CAT = G+"Y2lkPWVjZjA1ZTQ3ejQ5bmwwb3ZuamNpZXF1NDV6b3YzbHk2YmF3YWh0OG8wcDc4MzlyNCZlcD12MV9zdGlja2Vyc19yZWxhdGVkJmN0PXM/eAot8Ldr85y3peseC3/giphy.gif";
-const DEF = [
-  G+"Y2lkPTc5MGI3NjExNTV5MDhpejY0eHowZG1oYmk0eW15cG5rODEwb3Q2MnQ3NXQ0ajhucCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/QO6gybBh0d4LLTNn1d/giphy.gif",
-  G+"Y2lkPTc5MGI3NjExNTV5MDhpejY0eHowZG1oYmk0eW15cG5rODEwb3Q2MnQ3NXQ0ajhucCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/yUThmGwfT1hrORu84T/giphy.gif",
-  G+"Y2lkPTc5MGI3NjExdDA3Yjk0dGNxMGFqcjkyaGg3ZGR1dWIybTNvdDJmZTl3cHptOTBndCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/VKrjhp2D8pw6zjVsnD/giphy.gif"
-];
 const MINI_GIFS = [
   "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcXJ2dTFuNDRqcWxmMDV6ejZ6MHg5MTlqcG9uYm0wN2lkd2wwN2s3ZyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/QO6gybBh0d4LLTNn1d/giphy.gif",
   "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcXJ2dTFuNDRqcWxmMDV6ejZ6MHg5MTlqcG9uYm0wN2lkd2wwN2s3ZyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/Ey9c4OTwlZWCuVafkZ/giphy.gif",
   "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcXJ2dTFuNDRqcWxmMDV6ejZ6MHg5MTlqcG9uYm0wN2lkd2wwN2s3ZyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/tAnKxPsuWqmuBuHD0Y/giphy.gif"
 ];
 const DEFAULT_NOTE = "I’m not great at saying this stuff out loud, so I made you a page instead.\n\nHappy New Year. You made this past year better just by being in it. I hope 2027 brings you good health, big wins and plenty of reasons to smile.\n\nWhatever you’re building, I’m so glad I get to be part of it.";
-const P = [1,2,3,4,5,6].map(i=>`p${i}.jpg`);
-const BACKS = ["one of my favourite moments.","this smile is coming with us into 2027.","a memory worth carrying forward.","you make ordinary days feel like a celebration.","here’s to many more of these.","to be continued… in 2027 ✦"];
+const BACKS = ["one of my favourite moments.","this smile is coming with us into 2027.","here’s to many more of these, in 2027 ✦"];
 
 const $ = i => document.getElementById(i);
 const esc = s => String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -382,8 +377,13 @@ const sid0 = new URLSearchParams(location.search).get("id");
 const mode = sid0 ? "view" : "create";
 const first = mode==="view" ? 1 : 0;
 const files = [null,null,null];
-let step = first, D = null, price = PRICE, code = "", pending = null;
-const newId = crypto.randomUUID();
+let step = first, D = null, price = PRICE, code = "", pending = null, busy = false, photoVer = 0, sig = "";
+let newId = mode==="create" ? makeId() : "";
+function makeId(){
+  if(crypto.randomUUID) return crypto.randomUUID();
+  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c/4).toString(16));
+}
+const photoUrl = (id,i) => `${SB_URL}/storage/v1/object/public/${BUCKET}/${encodeURIComponent(id)}/${i}.jpg`;
 async function api(body){
   const r = await fetch(`${SB_URL}/functions/v1/pay`,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify(body)});
   const d = await r.json().catch(()=>({}));
@@ -450,16 +450,17 @@ document.addEventListener("keydown", e => {
 /* ---------- RENDER ---------- */
 function render(d){
   D = d;
-  const ph = (d.photos||[]).concat(DEF).slice(0,3);
+  const ph = [0,1,2].map(i => (d.photos && d.photos[i]) || photoUrl(sid0,i));
+  $("heroPh").src = ph[0];
   $("catImg").src = CAT; $("catImg2").src = CAT;
   $("vTitle").textContent = `To ${d.receiver}`;
   $("vRibbon").textContent = `from ${d.sender} ✦`;
   $("vMsg").textContent = "Today is all about you, so instead of a rushed text, I built you a little corner of the internet to say it properly. Stay a while, there's a bit to read.";
   $("minis").innerHTML = MINI_GIFS.map(u=>`<img src="${esc(u)}" alt="">`).join("");
-  $("wall").innerHTML = P.map((u,i)=>`<button class="flip" aria-label="Flip photo ${i+1}"><span class="pin"></span><div><figure><img src="${esc(u)}" alt=""></figure><div class="back">${BACKS[i]}</div></div></button>`).join("");
+  $("wall").innerHTML = ph.map((u,i)=>`<button class="flip" aria-label="Flip photo ${i+1}"><span class="pin"></span><div><figure><img src="${esc(u)}" alt=""></figure><div class="back">${BACKS[i]}</div></div></button>`).join("");
   document.querySelectorAll(".flip").forEach(b=>b.onclick=e=>{e.stopPropagation();b.classList.toggle("on");});
   $("pArt").src = MINI_GIFS[0];
-  $("cWho").textContent = d.receiver; $("cFrom").textContent = d.sender; $("cPh").src = ph[0];
+  $("cWho").textContent = d.receiver; $("cFrom").textContent = d.sender; $("cPh").style.backgroundImage = `url("${ph[0]}")`;
   [0,1,2].forEach(i=>$("lp"+i).src = ph[i]);
   $("note").innerHTML = `Hey ${esc(d.receiver)},\n\n${esc(d.message || DEFAULT_NOTE)}\n\nstill yours,\n<span class="sig">${esc(d.sender)}</span>`;
 }
@@ -495,17 +496,30 @@ $("pgC").onclick = () => { if(!ready) return; if(!$("pgC").classList.contains("h
 /* ---------- CREATE: form + preview ---------- */
 if(mode==="create"){
   document.querySelectorAll(".pic").forEach((el,i)=>{
-    el.querySelector("input").addEventListener("change",e=>{
+    let turn = 0;
+    el.querySelector("input").addEventListener("change", async e=>{
       const f = e.target.files[0]; if(!f) return;
-      files[i]=f; el.style.backgroundImage=`url(${URL.createObjectURL(f)})`; el.classList.add("has");
+      const mine = ++turn;
+      files[i] = null; el.style.backgroundImage = ""; el.classList.remove("has");
+      try{
+        const blob = await shrink(f);   // checked and compressed before any payment
+        if(mine!==turn) return;
+        files[i] = blob; photoVer++;
+        el.style.backgroundImage = `url(${URL.createObjectURL(blob)})`; el.classList.add("has");
+        $("err").textContent = "";
+      }catch(err){
+        if(mine===turn) $("err").textContent = `Photo ${i+1} couldn't be read. Please pick a JPG or PNG.`;
+      }
+      e.target.value = "";
     });
   });
   $("previewBtn").onclick = () => {
     const sender=$("sender").value.trim(), receiver=$("receiver").value.trim(), message=$("message").value.trim();
     if(!sender||!receiver) return $("err").textContent="Add both names.";
-    if(files.some(f=>!f)) return $("err").textContent="Add all 3 photos.";
+    if(files.some(f=>!f)) return $("err").textContent="Add all 3 photos (wait a moment if one is still loading).";
     $("err").textContent="";
-    if(pending && !pending.done) pending.urls=[]; // retry re-uploads the latest photos
+    sig = JSON.stringify([sender,receiver,message,photoVer]);
+    if(pending && pending.done && pending.sig!==sig){ pending = null; newId = makeId(); } // changed content = new page
     render({sender,receiver,message,photos:files.map(f=>URL.createObjectURL(f))});
     show(1);
   };
@@ -514,29 +528,53 @@ if(mode==="create"){
   history.replaceState({n:1},"",location.search+"#s1");
   $("pg0").classList.add("hidden");
   (async()=>{
-    let d=null;
-    try{ d=(await api({action:"get",id:sid0})).page; }catch(e){}
-    if(!d){ $("pg1").innerHTML='<div class="wrap"><h2>This link doesn\'t look right</h2><p style="margin-top:10px">Ask the sender to share it again.</p></div>'; $("pgC").classList.add("hidden"); $("pg1").classList.remove("hidden"); return; }
+    let d=null, netFail=false;
+    try{ d=(await api({action:"get",id:sid0})).page; }catch(e){ netFail = !/not found|404/i.test(e.message); }
+    if(!d){
+      $("pg1").onclick = null;
+      $("pg1").innerHTML = netFail
+        ? '<div class="wrap"><h2>Couldn\'t load your surprise</h2><p style="margin:10px 0 18px">Check your internet and try again.</p><button class="btn" onclick="location.reload()">Try again</button></div>'
+        : '<div class="wrap"><h2>This link doesn\'t look right</h2><p style="margin-top:10px">Ask the sender to share it again.</p></div>';
+      $("pgC").classList.add("hidden"); $("pg1").classList.remove("hidden"); return;
+    }
     render(d); ready = true; $("castleTap").textContent = "TAP ANYWHERE TO ENTER";
   })();
 }
 
+/* ---------- SAVED ORDER (survives refresh / closed tab) ---------- */
+function db(mode, fn){
+  return new Promise((res,rej)=>{
+    const o = indexedDB.open("ny2027",1);
+    o.onupgradeneeded = () => o.result.createObjectStore("s");
+    o.onerror = () => rej(o.error);
+    o.onsuccess = () => {
+      const t = o.result.transaction("s",mode), r = fn(t.objectStore("s"));
+      t.oncomplete = () => { o.result.close(); res(r.result); };
+      t.onerror = t.onabort = () => { o.result.close(); rej(t.error); };
+    };
+  });
+}
+const saveOrder = v => db("readwrite",s=>s.put(v,"order")).catch(e=>console.warn("not saved",e));
+const loadOrder = () => db("readonly",s=>s.get("order")).catch(()=>null);
+
 /* ---------- PAYMENT ---------- */
 const states = ["sPay","sBusy","sFail","sDone"];
 const setState = s => states.forEach(x=>$(x).classList.toggle("hidden",x!==s));
+const openModal = s => { $("modal").classList.remove("hidden"); setState(s); };
 function refreshPrice(){
   $("priceBig").textContent = price===0 ? "Free" : "₹"+price;
   $("payBtn").textContent = price===0 ? "Generate for free" : "Pay ₹"+price+" & generate";
 }
+const say = (t,ok) => { $("codeMsg").textContent=t; $("codeMsg").style.color = ok ? "var(--teal-d)" : "#b3123f"; };
 $("genBtn").onclick = () => {
-  $("modal").classList.remove("hidden");
-  setState(pending ? (pending.done ? "sDone" : "sFail") : "sPay");
+  openModal(busy ? "sBusy" : pending ? (pending.done ? "sDone" : "sFail") : "sPay");
+  if(pending && pending.done) showLink(pending);
   refreshPrice();
 };
 $("mClose").onclick = () => { if(!$("sBusy").classList.contains("hidden")) return; $("modal").classList.add("hidden"); };
-const say = (t,ok) => { $("codeMsg").textContent=t; $("codeMsg").style.color = ok ? "var(--teal-d)" : "#b3123f"; };
 $("applyBtn").onclick = async () => {
   const c = $("code").value.trim().toLowerCase();
+  if(!c) return say("Type a code first.");
   try{
     const d = await api({action:"price",code:c});
     price = d.price; code = d.valid ? c : "";
@@ -545,66 +583,116 @@ $("applyBtn").onclick = async () => {
   refreshPrice();
 };
 $("payBtn").onclick = async () => {
-  const b = $("payBtn"); b.disabled = true;
+  if(!/^https?:$/.test(location.protocol)) return say("Upload this page to your website first. A link made from a local file won't open for anyone.");
+  const b = $("payBtn"); b.disabled = true; say("");
+  // freeze exactly what is being paid for
+  const order = {sid:newId, code, sig, blobs:files.slice(), done:false,
+    data:{sender:D.sender, receiver:D.receiver, message:D.message}};
   try{
-    const o = await api({action:"order",id:newId,code});
-    if(o.price===0) await finalize(null);
-    else{
-      const rz = new Razorpay({
-        key:o.key, order_id:o.order_id, amount:o.amount, currency:"INR",
-        name:"New Year 2027", description:"A New Year surprise for "+D.receiver,
-        theme:{color:"#e8789a"},
-        handler: r => finalize(r)
-      });
-      rz.on("payment.failed",()=>say("Payment failed. Try again."));
-      rz.open();
-    }
-  }catch(e){ say(e.message); }
-  b.disabled = false;
+    const o = await api({action:"order",id:order.sid,code:order.code});
+    if(o.price===0){ await startOrder(order,null); b.disabled = false; return; }
+    if(!window.Razorpay) throw new Error("Payment window didn't load. Check your internet, turn off ad blockers and reload.");
+    if(!o.key || !o.order_id) throw new Error("Payment couldn't start. Please try again.");
+    const rz = new Razorpay({
+      key:o.key, order_id:o.order_id, amount:o.amount, currency:"INR",
+      name:"New Year 2027", description:"A New Year surprise for "+order.data.receiver,
+      theme:{color:"#e8789a"},
+      modal:{ondismiss:()=>{ b.disabled = false; }},
+      handler: r => { b.disabled = false; startOrder(order,r); }
+    });
+    rz.on("payment.failed",r=>say((r.error && r.error.description) || "Payment failed. Try again."));
+    rz.open();
+  }catch(e){ say(e.message); b.disabled = false; }
 };
-$("retryBtn").onclick = () => finalize(pending.pay);
+async function startOrder(order,pay){
+  order.pay = pay;
+  order.payId = pay ? pay.razorpay_payment_id : "FREE-"+order.code;
+  pending = order;
+  await saveOrder(order);
+  await finalize();
+}
+$("retryBtn").onclick = () => finalize();
 
-async function finalize(pay){
-  const payId = pay ? pay.razorpay_payment_id : "FREE-"+code;
-  if(!pending) pending = {sid:newId, pay, payId, code, urls:[], done:false};
-  try{ localStorage.setItem("bd_last_payment", payId); }catch(e){}
-  setState("sBusy");
+async function finalize(){
+  if(busy || !pending) return;
+  busy = true;
+  const o = pending;
+  openModal("sBusy");
   try{
     for(let i=0;i<3;i++){
-      if(pending.urls[i]) continue;
-      const blob = await shrink(files[i]);
-      const path = `${pending.sid}/${i}.jpg`;
-      const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`,{method:"POST",headers:{...H,"Content-Type":"image/jpeg"},body:blob});
+      const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${o.sid}/${i}.jpg`,{method:"POST",headers:{...H,"Content-Type":"image/jpeg"},body:o.blobs[i]});
       if(!r.ok){
         const t = await r.text();
         if(!/Duplicate|already exists/i.test(t)){ console.error("upload",r.status,t); throw new Error(`Photo ${i+1} failed (${r.status}): ${t.slice(0,160)}`); }
       }
-      pending.urls[i] = `${SB_URL}/storage/v1/object/public/${BUCKET}/${path}`;
     }
-    const p = pending.pay || {};
-    await api({action:"finish",id:pending.sid,code:pending.code,order_id:p.razorpay_order_id,payment_id:p.razorpay_payment_id,signature:p.razorpay_signature,
-      sender:D.sender,receiver:D.receiver,message:D.message});
-    pending.done = true;
-    const link = `${location.origin}${location.pathname}?id=${pending.sid}`;
-    $("shareLink").textContent = link;
-    $("qr").innerHTML = ""; new QRCode($("qr"),{text:link,width:210,height:210,colorDark:"#8a1f4d",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.H});
-    $("copyBtn").onclick = () => { navigator.clipboard.writeText(link); $("copyBtn").textContent="Copied"; };
-    $("dlBtn").onclick = () => { const c=$("qr").querySelector("canvas"); const a=document.createElement("a"); a.href=c.toDataURL("image/png"); a.download="new-year-2027-qr.png"; a.click(); };
+    const p = o.pay || {};
+    try{
+      await api({action:"finish",id:o.sid,code:o.code,order_id:p.razorpay_order_id,payment_id:p.razorpay_payment_id,signature:p.razorpay_signature,...o.data});
+    }catch(err){
+      // the server may have saved it even though the reply was lost
+      const page = await api({action:"get",id:o.sid}).then(d=>d.page).catch(()=>null);
+      if(!page) throw err;
+    }
+    o.done = true; o.blobs = null;
+    await saveOrder(o);
+    showLink(o);
     setState("sDone");
   }catch(e){
-    $("failMsg").textContent = e.message; $("failPay").textContent = pending.payId;
+    $("failMsg").textContent = e.message; $("failPay").textContent = o.payId;
     setState("sFail");
   }
+  busy = false;
 }
+
+function showLink(o){
+  const link = `${location.origin}${location.pathname}?id=${o.sid}`;
+  $("shareLink").textContent = link;
+  $("copyBtn").textContent = "Copy link";
+  $("copyBtn").onclick = async () => {
+    try{ await navigator.clipboard.writeText(link); $("copyBtn").textContent="Copied"; }
+    catch(e){ prompt("Copy your link:", link); }
+  };
+  $("qr").innerHTML = "";
+  try{
+    new QRCode($("qr"),{text:link,width:210,height:210,colorDark:"#8a1f4d",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.H});
+    $("dlBtn").classList.remove("hidden");
+  }catch(e){
+    $("qr").textContent = "QR couldn't load. Your link below still works.";
+    $("dlBtn").classList.add("hidden");
+  }
+  $("dlBtn").onclick = () => {
+    const src = $("qr").querySelector("canvas"), c = document.createElement("canvas");
+    c.width = src.width+48; c.height = src.height+48;   // white margin so phones can scan it
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(src,24,24);
+    const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "new-year-2027-qr.png"; a.click();
+  };
+}
+
+if(mode==="create") loadOrder().then(o=>{
+  if(!o || pending) return;
+  if(o.done){
+    $("lastBtn").classList.remove("hidden");
+    $("lastBtn").onclick = () => { showLink(o); openModal("sDone"); };
+  }else{
+    pending = o;
+    $("failMsg").textContent = "Your last page wasn't finished. Tap Retry upload to get your link.";
+    $("failPay").textContent = o.payId;
+    openModal("sFail");
+  }
+});
+
 function shrink(file,max=1100){
   return new Promise((res,rej)=>{
-    const img=new Image();
-    img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));
-      const c=document.createElement("canvas");c.width=img.width*s;c.height=img.height*s;
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{URL.revokeObjectURL(url);
+      const s=Math.min(1,max/Math.max(img.width,img.height));
+      const c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+      x.drawImage(img,0,0,c.width,c.height);
       c.toBlob(b=>b?res(b):rej(new Error("Bad image")),"image/jpeg",.85);};
-    img.onerror=()=>rej(new Error("Couldn't read an image."));
-    img.src=URL.createObjectURL(file);
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("Couldn't read an image."));};
+    img.src=url;
   });
 }
 </script>
