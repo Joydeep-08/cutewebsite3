@@ -360,6 +360,8 @@ const SB_URL  = "https://caheredfekvzinpykelv.supabase.co";
 const SB_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhaGVyZWRmZWt2emlucHlrZWx2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA1NjQ1ODMsImV4cCI6MjEwNjE0MDU4M30.pslYFUfZMb-MHKuvmxW7b0DRQeT0YCpJ5_Gjhb3VIzU";
 const PRICE = 99; // INR, default
 const BUCKET = "photos";
+const RZP_KEY = "rzp_live_SvD983baZpuP2A";
+const CODES = {};   // e.g. {"friend":0}  lowercase code : price
 const G = "https://media.giphy.com/media/v1.";
 const CAT = G+"Y2lkPWVjZjA1ZTQ3ejQ5bmwwb3ZuamNpZXF1NDV6b3YzbHk2YmF3YWh0OG8wcDc4MzlyNCZlcD12MV9zdGlja2Vyc19yZWxhdGVkJmN0PXM/eAot8Ldr85y3peseC3/giphy.gif";
 const MINI_GIFS = [
@@ -384,11 +386,26 @@ function makeId(){
   return "10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c/4).toString(16));
 }
 const photoUrl = (id,i) => `${SB_URL}/storage/v1/object/public/${BUCKET}/${encodeURIComponent(id)}/${i}.jpg`;
-async function api(body){
-  const r = await fetch(`${SB_URL}/functions/v1/pay`,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify(body)});
-  const d = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(d.error || d.message || `Server error (${r.status})`);
-  return d;
+async function api(b){
+  const c = (b.code||"").toLowerCase(), valid = Object.hasOwn(CODES,c), amt = valid ? CODES[c] : PRICE;
+  if(b.action==="price") return {price:amt, valid};
+  if(b.action==="order") return {price:amt, key:RZP_KEY, amount:amt*100};
+
+  const url = `${SB_URL}/rest/v1/surprises`;
+  if(b.action==="get"){
+    const r = await fetch(`${url}?id=eq.${encodeURIComponent(b.id)}&select=sender,receiver,message`,{headers:H});
+    if(!r.ok) throw new Error(`Server error (${r.status})`);
+    const rows = await r.json();
+    if(!rows[0]) throw new Error("not found");
+    return {page:rows[0]};
+  }
+  const r = await fetch(url,{method:"POST",headers:{...H,"Content-Type":"application/json",Prefer:"return=minimal"},
+    body:JSON.stringify({id:b.id,sender:b.sender,receiver:b.receiver,message:b.message,photos:[0,1,2].map(i=>photoUrl(b.id,i))})});
+  if(!r.ok){
+    const d = await r.json().catch(()=>({}));
+    if(d.code!=="23505") throw new Error(d.message || `Server error (${r.status})`);
+  }
+  return {ok:true};
 }
 
 /* ---------- POPPING HEARTS BACKGROUND ---------- */
@@ -592,9 +609,9 @@ $("payBtn").onclick = async () => {
     const o = await api({action:"order",id:order.sid,code:order.code});
     if(o.price===0){ await startOrder(order,null); b.disabled = false; return; }
     if(!window.Razorpay) throw new Error("Payment window didn't load. Check your internet, turn off ad blockers and reload.");
-    if(!o.key || !o.order_id) throw new Error("Payment couldn't start. Please try again.");
+    if(!o.key) throw new Error("Payment couldn't start. Please try again.");
     const rz = new Razorpay({
-      key:o.key, order_id:o.order_id, amount:o.amount, currency:"INR",
+      key:o.key, amount:o.amount, currency:"INR",
       name:"New Year 2027", description:"A New Year surprise for "+order.data.receiver,
       theme:{color:"#e8789a"},
       modal:{ondismiss:()=>{ b.disabled = false; }},
